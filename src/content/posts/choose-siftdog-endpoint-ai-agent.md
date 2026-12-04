@@ -1,7 +1,7 @@
 ---
 title: "Which Siftdog endpoint should your AI agent call?"
 description: "Choose between search, extract, map, and crawl for an AI agent, and combine them into a focused web-retrieval workflow."
-pubDate: "2026-11-24"
+pubDate: "2026-12-04"
 tags:
   - "tutorial"
   - "self-hosted"
