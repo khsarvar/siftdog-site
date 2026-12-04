@@ -1,32 +1,52 @@
 ---
 import Base from "../layouts/Base.astro";
+import { GITHUB_URL } from "../site";
 
 const description =
-  "Hosted Siftdog: the same Tavily-compatible search API and MCP server, without running servers. Join the waitlist.";
+  "Hosted Siftdog early access: Tavily-compatible search and MCP for AI agents, without running servers. Join the waitlist.";
+const segments = ["Using Tavily", "Self-hosting Siftdog", "Evaluating"];
 ---
-<Base title="Hosted Siftdog — waitlist" description={description} current="hosted">
+<Base title="Hosted Siftdog — early access" description={description} current="hosted">
 <header class="page-head">
-  <p class="eyebrow">Hosted · coming later</p>
-  <h1>Siftdog, without running servers</h1>
-  <p class="lead">The same API and MCP server as a hosted service. Not available yet.</p>
+  <p class="eyebrow">Hosted Siftdog · early access</p>
+  <h1>Tavily-compatible search for your agents, without the servers</h1>
+  <p class="lead">Point your Tavily SDK or MCP client at one URL. We run the search engine, the scraping and the uptime. Join the waitlist for first invites.</p>
 </header>
 
 <div class="takeaways">
   <ul>
-    <li><strong>Drop-in for Tavily:</strong> switch by changing the base URL.</li>
-    <li><strong>MCP endpoint</strong> for Claude Code, Cursor and other clients.</li>
-    <li><strong>Planned:</strong> licensed search sources (no scraping rate limits), API keys and a usage dashboard.</li>
+    <li><strong>Change one line:</strong> set <code>api_base_url</code> and keep your Tavily code.</li>
+    <li><strong>Licensed search sources,</strong> so public engines won't rate-limit you.</li>
+    <li><strong>MCP endpoint</strong> for Claude Code, Cursor and Claude Desktop.</li>
+    <li><strong>No lock-in:</strong> it's the same <a href={GITHUB_URL}>MIT-licensed code</a>, so you can self-host any time.</li>
   </ul>
 </div>
 
+<div class="diff">
+<p class="label">Python</p>
+<pre><code>from tavily import TavilyClient
+
+client = TavilyClient(
+    api_key="your-siftdog-key",
+    <span class="add">api_base_url=HOSTED_URL,  # sent with your invite</span>
+)</code></pre>
+</div>
+
 <div class="form-card">
-<h2 style="margin-top:0">Join the waitlist</h2>
+<h2 style="margin-top:0">Get early access</h2>
 <form id="waitlist" class="waitlist" novalidate>
   <label for="email">Email</label>
   <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">
 
-  <label for="use_case">What would you use it for? <span class="note">(optional)</span></label>
-  <textarea id="use_case" name="use_case" rows="3" maxlength="500"></textarea>
+  <fieldset class="choices">
+    <legend>Where are you now? <span class="note">(optional)</span></legend>
+    {segments.map((s) => (
+      <label><input type="radio" name="segment" value={s}> {s}</label>
+    ))}
+  </fieldset>
+
+  <label for="use_case">Anything else? <span class="note">(optional)</span></label>
+  <textarea id="use_case" name="use_case" rows="2" maxlength="470" placeholder="e.g. research agent, ~10k searches a month"></textarea>
 
   <!-- Honeypot: hidden from people; bots that fill it are ignored. -->
   <div class="hp" aria-hidden="true">
@@ -34,11 +54,12 @@ const description =
     <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
   </div>
 
-  <button class="btn btn-primary" type="submit">Join the waitlist</button>
+  <button class="btn btn-primary" type="submit">Get early access</button>
   <p id="waitlist-status" class="note" role="status" aria-live="polite"></p>
   <noscript><p class="note">This form needs JavaScript.</p></noscript>
 </form>
-<p class="note" style="margin:0">We only use your email to tell you when hosted Siftdog opens. Reply to any email from us to be removed.</p>
+<p id="waitlist-next" class="note" hidden>While you wait: <a href={GITHUB_URL}>star Siftdog on GitHub</a> or <a href="/benchmark/">see the benchmark vs Tavily</a>.</p>
+<p class="note" style="margin:0">One email when your invite is ready. Nothing else. Reply to it to be removed.</p>
 </div>
 
 <p>Prefer to run it yourself? It's free and open source: <a href="/#quick-start">quick start</a>.</p>
@@ -49,16 +70,33 @@ const description =
 
   const form = document.getElementById("waitlist") as HTMLFormElement;
   const status = document.getElementById("waitlist-status") as HTMLParagraphElement;
+  const next = document.getElementById("waitlist-next") as HTMLParagraphElement;
   const button = form.querySelector("button") as HTMLButtonElement;
   const show = (text: string) => (status.textContent = text);
+
+  // Where the visitor came from, for the `source` column (max 50 chars):
+  // utm_source if present, else the referring page (path if on-site, host if external).
+  function sourceTag(): string {
+    const utm = new URLSearchParams(location.search).get("utm_source");
+    let from = utm ? `utm:${utm}` : "";
+    if (!from && document.referrer) {
+      try {
+        const ref = new URL(document.referrer);
+        from = ref.origin === location.origin ? ref.pathname : ref.hostname;
+      } catch {}
+    }
+    return (from ? `hosted:${from}` : "hosted-page").slice(0, 50);
+  }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(form);
     const email = String(data.get("email") ?? "").trim();
-    const useCase = String(data.get("use_case") ?? "").trim();
+    const segment = String(data.get("segment") ?? "");
+    const note = String(data.get("use_case") ?? "").trim();
+    const useCase = [segment && `[${segment}]`, note].filter(Boolean).join(" ").slice(0, 500);
 
-    if (String(data.get("website") ?? "")) return show("Thanks, you're on the list."); // bot
+    if (String(data.get("website") ?? "")) return show("You're in. We'll email you when your invite is ready."); // bot
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return show("Please enter a valid email.");
     if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return show("The waitlist isn't connected yet.");
 
@@ -72,12 +110,13 @@ const description =
           "Content-Type": "application/json",
           Prefer: "return=minimal",
         },
-        body: JSON.stringify({ email, use_case: useCase || null, source: "hosted-page" }),
+        body: JSON.stringify({ email, use_case: useCase || null, source: sourceTag() }),
       });
       // 409: already signed up, which is fine.
       if (response.ok || response.status === 409) {
         form.reset();
-        show("Thanks, you're on the list.");
+        show("You're in. We'll email you when your invite is ready.");
+        next.hidden = false;
       } else {
         show("Something went wrong. Please try again later.");
       }
