@@ -1,7 +1,7 @@
 ---
 title: "Run a Shared Web Search Server for Your Team"
 description: "Deploy Siftdog with Docker Compose, put HTTPS in front of it, and connect teammates to its remote MCP endpoint."
-pubDate: "2026-11-10"
+pubDate: "2026-12-04"
 tags:
   - "self-hosted"
   - "mcp"
@@ -39,7 +39,16 @@ The Compose setup supplies the SearXNG address for the included search service. 
 docker compose up -d
 ```
 
-Before inviting teammates, make sure the server is reachable at the address you plan to use. Restrict direct public access to Siftdog’s port `8000` at your firewall if traffic should go through the HTTPS proxy instead.
+The Compose file publishes Siftdog on port `8000` on every interface, and Docker-published ports bypass host firewalls such as ufw. If traffic should only arrive through the HTTPS proxy, bind the port to localhost with a `docker-compose.override.yml` next to the Compose file:
+
+```yaml
+services:
+  api:
+    ports: !override
+      - "127.0.0.1:8000:8000"
+```
+
+Run `docker compose up -d` again to apply it. The `!override` tag needs Docker Compose 2.24 or later.
 
 ## Add HTTPS in front
 
